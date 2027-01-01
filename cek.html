@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Periksa alamat cadangan CBT</title>
+<style>
+body{font:16px/1.5 system-ui,"Segoe UI",Arial,sans-serif;color:#0b2a66;background:#f3f7ff;margin:0;padding:24px 16px}
+main{max-width:860px;margin:auto}h1{font-size:24px;margin:0 0 4px}p{margin:8px 0 16px}
+.g{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #d5e0f5}th{background:#0b2e7a;color:#fff}
+.ok{color:#0a6b35;font-weight:600}.no{color:#b3261e;font-weight:600}
+button{font:600 16px system-ui,"Segoe UI",Arial,sans-serif;background:#0f55c8;color:#fff;border:0;border-radius:8px;padding:12px 18px;cursor:pointer}button:disabled{background:#8a9bbd;cursor:default}
+textarea{width:100%;box-sizing:border-box;height:200px;margin-top:12px;font:13px/1.4 Consolas,monospace}#s{font-weight:600}
+</style></head><body><main>
+<h1>Periksa alamat cadangan CBT</h1>
+<p id="s" role="status">Sedang memeriksa, tunggu sebentar...</p>
+<div class="g"><table><thead><tr><th>Kelas</th><th>Alamat di hosting</th><th>Alamat di cadangan</th><th>Server kelas</th></tr></thead><tbody id="t"></tbody></table></div>
+<p><button id="b" disabled>Salin isi alamat-kelas.js</button></p>
+<textarea id="x" readonly aria-label="Isi alamat-kelas.js" hidden></textarea>
+</main>
+<script src="alamat-kelas.js"></script>
+<script>
+var UTAMA = 'https://cbt.smpn6majalengka.sch.id/', KELAS = ["9A", "9B", "9C", "9D", "9E", "9F", "ISTIMEWA"], TEMPLAT = "// alamat-kelas.js - SATU-SATUNYA berkas yang perlu diisi pada cadangan GitHub.\n// Ganti ISI_ALAMAT_EXEC dengan alamat Apps Script kelas itu (salin dari URL_GAS di config.js kelasnya di hosting).\n// Jangan menghapus tanda kutip dan koma.\nvar ALAMAT = {\n  '9A':        'ISI_ALAMAT_EXEC',\n  '9B':        'ISI_ALAMAT_EXEC',\n  '9C':        'ISI_ALAMAT_EXEC',\n  '9D':        'ISI_ALAMAT_EXEC',\n  '9E':        'ISI_ALAMAT_EXEC',\n  '9F':        'ISI_ALAMAT_EXEC',\n  'ISTIMEWA':  'ISI_ALAMAT_EXEC',\n};\n\n// ---- bagian di bawah ini jangan diubah ----\n(function () {\n  var b = decodeURIComponent(location.pathname).split('/');\n  var kelas = b[b.length - 2] || '';                 // nama folder, misalnya 9B\n  var url = String(ALAMAT[kelas] || '').trim();\n  window.CONFIG = {\n    URL_GAS: /^https:\\/\\/script\\.google\\.com\\/.+\\/exec$/.test(url) || url.indexOf('http://127.0.0.1') === 0 ? url : 'GANTI_DENGAN_URL_EXEC',\n    NAMA_KELAS: kelas,\n    NAMA_APLIKASI: 'Nenamka CALAKAN',\n    SEKOLAH: 'SMP Negeri 6 Majalengka'\n  };\n})();\n";
+var POLA = /^https:\/\/script\.google\.com\/.+\/exec$/, $ = function (i) { return document.getElementById(i); };
+var lama = typeof ALAMAT === 'object' ? ALAMAT : {};
+function ambil(k) {            // satu per satu, karena setiap config.js mengisi window.CONFIG yang sama
+  return new Promise(function (ya) {
+    window.CONFIG = null; var e = document.createElement('script'), w = setTimeout(function () { ya(null); }, 15000);
+    e.onload = e.onerror = function () { clearTimeout(w); ya(window.CONFIG); };
+    e.src = UTAMA + k + '/config.js?t=' + Date.now(); document.head.appendChild(e);
+  });
+}
+function server(u) {
+  var h = new AbortController(), w = setTimeout(function () { h.abort(); }, 30000);
+  return fetch(u, { signal: h.signal }).then(function (r) { return r.json(); }).then(function (j) { return j && j.ok ? String(j.versi || 'aktif') : ''; }).catch(function () { return ''; }).then(function (v) { clearTimeout(w); return v; });
+}
+function sel(tr, teks, baik) { var d = document.createElement('td'); d.textContent = teks; d.className = baik ? 'ok' : 'no'; tr.appendChild(d); }
+(async function () {
+  var isi = TEMPLAT, siap = 0, cocok = 0, hidup = 0, dipakai = {}, baris = [];
+  for (const k of KELAS) {
+    var c = await ambil(k), u = c ? String(c.URL_GAS || '').trim() : '', pesan = '';
+    if (!c) pesan = 'Tidak terbaca'; else if (!POLA.test(u)) pesan = 'Belum berisi alamat /exec';
+    else if (String(c.NAMA_KELAS) !== k) pesan = 'NAMA_KELAS tertulis ' + c.NAMA_KELAS;
+    else if (dipakai[u]) pesan = 'Sama dengan kelas ' + dipakai[u];
+    if (POLA.test(u) && !dipakai[u]) dipakai[u] = k;
+    baris.push({ k: k, u: pesan ? '' : u, pesan: pesan, punya: String(lama[k] || '').trim() });
+  }
+  var jawab = await Promise.all(baris.map(function (b) { var u = b.u || b.punya; return POLA.test(u) ? server(u) : ''; }));
+  baris.forEach(function (b, i) {
+    var tr = document.createElement('tr'), th = document.createElement('td'); th.textContent = b.k; tr.appendChild(th);
+    sel(tr, b.pesan || 'Terbaca', !b.pesan);
+    var sama = b.u && b.punya === b.u, diisi = POLA.test(b.punya);
+    sel(tr, sama ? 'Cocok' : !diisi ? 'Belum diisi' : b.u ? 'BERBEDA dari hosting' : 'Terisi, tidak bisa dibandingkan', sama);
+    sel(tr, jawab[i] ? 'Aktif (' + jawab[i] + ')' : 'Tidak menjawab', !!jawab[i]); $('t').appendChild(tr);
+    if (b.u) { siap++; isi = isi.replace(new RegExp("('" + b.k + "':\\s*)'[^']*'"), function (m, a) { return a + "'" + b.u + "'"; }); }
+    if (sama) cocok++; if (jawab[i]) hidup++;
+  });
+  var n = KELAS.length, semua = cocok === n && hidup === n;
+  $('s').className = semua ? 'ok' : 'no';
+  $('s').textContent = semua ? 'Semua kelas cocok. Cadangan siap dipakai.' : siap < n ? 'Ada kelas yang alamatnya belum terbaca dengan benar dari hosting. Lihat tulisan merah di tabel.' : cocok < n ? 'Alamat semua kelas terbaca. Tekan tombol Salin, lalu tempel ke alamat-kelas.js di GitHub.' : 'Alamat cocok, tetapi ada server kelas yang tidak menjawab. Muat ulang halaman ini.';
+  if (siap === n) { $('x').value = isi; $('x').hidden = false; $('b').disabled = false; }
+  $('b').onclick = async function () {
+    try { await navigator.clipboard.writeText(isi); } catch (e) { $('x').select(); document.execCommand('copy'); }
+    $('b').textContent = 'Sudah disalin';
+  };
+})();
+</script></body></html>
